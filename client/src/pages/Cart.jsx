@@ -47,17 +47,17 @@ export default function Cart() {
             }, 3000);
         }
   
-        const handleQuantityUpdate = async (pr_id,quantity)=>{
-            console.log("product ID",pr_id);
-            
+        const handleQuantityUpdate = async (pr_id,quantity)=>{  
             if(quantity<1){
+              await  handleRemove(pr_id)
                 return
             }
             try {
                 const res = await axios.put(`/cart/update/${pr_id}`,{quantity})
+
                 fetchCart()
             } catch (error) {
-                showToast('Something went wrong','error')
+                showToast('Error while updating','error')
             }
         }
 

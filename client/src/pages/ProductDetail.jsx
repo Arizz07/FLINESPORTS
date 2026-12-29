@@ -1,150 +1,162 @@
 import React from 'react'
-import { useState,useEffect } from 'react'
-import {useParams,useNavigate} from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import axios from '../api/axios'
-import {useAuth } from '../context/AuthContext'
-import {useCart} from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
 
 export default function ProductDetail() {
 
-  const {id} = useParams()
-  const {user} = useAuth()
-  const {updateCartCount,cartCount} = useCart()
-  const navigate = useNavigate()
-
-  const [products,setProducts] = useState(null)
-  const [reviews,setReviews] = useState([])
-  const [addingCart,setAddingCart]= useState(false)
-  const [loading,setLoading] = useState(true)
-  const [loginBanner,setLoginBanner] = useState(false)
-  const [toast,setToast] = useState(null)
-
-  const [reviewForm,setReviewForm] = useState({rating:5,comment:''})
-  const [submitReview,setSubmitReview] = useState(false)
-
-  useEffect(()=>{
-   updateRecentlyViewed(id)
-    fetchProduct()
-    fetchReviews()
-    //saveRecentlyViewed()
-  },[id])
-
-  const fetchProduct = async()=>{
-    try {
-      setLoading(true)
-      const res = await axios.get(`/products/${id}`)
-      setProducts(res.data)
-      
-      
-    } catch (error) {
-      console.log(error);
-      
-    }finally{
-      setLoading(false)
-    }
-  }
-
-  const fetchReviews = async () =>{
-    try {
-      const res = await axios.get(`/reviews/${id}`)
-      
-      setReviews(res.data.reviews) || []
-    } catch (error) {
-      setReviews([])
-    }
-  }
-
-  const updateRecentlyViewed = (id) =>{
-    let recent = JSON.parse(localStorage.getItem('recentlyViewed'))||[]
-    recent = recent.filter(i => i !== id)
-    recent.unshift(id)
-    recent = recent.slice(0,8);
-    localStorage.setItem(
-    'recentlyViewed',
-    JSON.stringify(
-      recent.slice(0,8)
-    )
-  );
-   
-  }
-
-  const showToast = (message,type='success')=>{
-    console.log(message);
-    console.log(type);
+    const { id } = useParams()
+    const { user } = useAuth()
+    const { updateCartCount, cartCount } = useCart()
+    const navigate = useNavigate()
     
-    
-    setToast({message,type})
-    setTimeout(()=>setToast(null),3000)
-  }
+    const [ activeImageIndex, setActiveImageIndex ] = useState(0);
+    const [products, setProducts] = useState(null)
+    const [reviews, setReviews] = useState([])
+    const [addingCart, setAddingCart] = useState(false)
+    const [loading, setLoading] = useState(true)
+    const [loginBanner, setLoginBanner] = useState(false)
+    const [toast, setToast] = useState(null)
 
-  const handleAddToCart = async()=>{
-    if(!user){
-      setLoginBanner(true) 
-      return
+    const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' })
+    const [submitReview, setSubmitReview] = useState(false)
+
+    const images = products?.images || [];
+
+    const nextImage = () => {
+ 
+        setActiveImageIndex((prev) => (prev + 1) % images.length);
     }
-    try {
-      
-        setAddingCart(true)
-        await axios.post('/cart',{
-          pr_id:id,
-          quantity:1
-        })
 
-        updateCartCount(cartCount +1)
-        showToast('Added to cart! 🛒', 'success')
-
-    } catch (error) {
-      showToast('Something went wrong!', 'error')
-      console.log(error);
-      
-    }finally{
-      setAddingCart(false)
+    const prevImage = () => {
+        setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length);
     }
-  }
 
-  const handleBuyNow = async ()=>{
-    if(!user){
-      setLoginBanner(true)  
-      return
-    }
-    try {
-      await axios.post('/cart/',{
-        pr_id:id,
-        quantity:1
-      })
-      navigate('/cart')
-    } catch (error) {
-      showToast('Something Went Wrong','error')
-    }
-  }
+    useEffect(() => {
+        updateRecentlyViewed(id)
+        fetchProduct()
+        fetchReviews()
+        //saveRecentlyViewed()
+    }, [id])
 
-  const handleReviewSubmit = async () =>{
-    if(!user){
-      setLoginBanner(true)
-      return
-    }
-    try {
-      setSubmitReview(true)
-      await axios.post(`/reviews/${id}`,reviewForm)
-      showToast('Review added! ⭐', 'success')
-      setReviewForm({rating:5,comment:''})
-      fetchReviews()
-    } catch (error) {
-      showToast(error.response?.data?.message || "something went wrong",'error')
-    }finally{
-      setSubmitReview(false)
-    }
-  }
+    const fetchProduct = async () => {
+        try {
+            setLoading(true)
+            const res = await axios.get(`/products/${id}`)
+            setProducts(res.data)
 
 
-  if(loading) return (
+        } catch (error) {
+            console.log(error);
+
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const fetchReviews = async () => {
+        try {
+            const res = await axios.get(`/reviews/${id}`)
+
+            setReviews(res.data.reviews) || []
+        } catch (error) {
+            setReviews([])
+        }
+    }
+
+    const updateRecentlyViewed = (id) => {
+        let recent = JSON.parse(localStorage.getItem('recentlyViewed')) || []
+        recent = recent.filter(i => i !== id)
+        recent.unshift(id)
+        recent = recent.slice(0, 8);
+        localStorage.setItem(
+            'recentlyViewed',
+            JSON.stringify(
+                recent.slice(0, 8)
+            )
+        );
+
+    }
+
+    const showToast = (message, type = 'success') => {
+        console.log(message);
+        console.log(type);
+
+
+        setToast({ message, type })
+        setTimeout(() => setToast(null), 3000)
+    }
+
+    const handleAddToCart = async () => {
+        if (!user) {
+            setLoginBanner(true)
+            return
+        }
+        try {
+
+            setAddingCart(true)
+            await axios.post('/cart', {
+                pr_id: id,
+                quantity: 1
+            })
+
+            updateCartCount(cartCount + 1)
+            showToast('Added to cart! 🛒', 'success')
+
+        } catch (error) {
+            showToast('Something went wrong!', 'error')
+            console.log(error);
+
+        } finally {
+            setAddingCart(false)
+        }
+    }
+
+    const handleBuyNow = async () => {
+        if (!user) {
+            setLoginBanner(true)
+            return
+        }
+        try {
+            await axios.post('/cart/', {
+                pr_id: id,
+                quantity: 1
+            })
+            navigate('/cart')
+        } catch (error) {
+            showToast('Something Went Wrong', 'error')
+        }
+    }
+
+    const handleReviewSubmit = async () => {
+        if (!user) {
+            setLoginBanner(true)
+            return
+        }
+        try {
+            setSubmitReview(true)
+            await axios.post(`/reviews/${id}`, reviewForm)
+            showToast('Review added! ⭐', 'success')
+            setReviewForm({ rating: 5, comment: '' })
+            fetchReviews()
+        } catch (error) {
+            showToast(error.response?.data?.message || "something went wrong", 'error')
+        } finally {
+            setSubmitReview(false)
+        }
+    }
+
+
+    if (loading) return (
         <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
             <div className="w-10 h-10 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
         </div>
     )
 
     // ── NOT FOUND ──
-    if(!products) return (
+    if (!products) return (
         <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center text-white">
             <div className="text-center">
                 <p className="text-5xl mb-4">😕</p>
@@ -158,19 +170,18 @@ export default function ProductDetail() {
 
             {/* ── TOAST ── */}
             {toast && (
-    <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-4 rounded-2xl text-sm font-semibold shadow-2xl transition-all duration-300 min-w-50 ${
-        toast.type === 'success'
-        ? 'bg-green-500 text-white'
-        : 'bg-red-500 text-white'
-    }`}>
-        <span className="text-lg">
-            {toast.type === 'success' ? '✅' : '❌'}
-        </span>
-        <span className="text-white font-semibold text-sm">
-            {toast.message}
-        </span>
-    </div>
-)}
+                <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-4 rounded-2xl text-sm font-semibold shadow-2xl transition-all duration-300 min-w-50 ${toast.type === 'success'
+                        ? 'bg-green-500 text-white'
+                        : 'bg-red-500 text-white'
+                    }`}>
+                    <span className="text-lg">
+                        {toast.type === 'success' ? '✅' : '❌'}
+                    </span>
+                    <span className="text-white font-semibold text-sm">
+                        {toast.message}
+                    </span>
+                </div>
+            )}
 
             {/* ── LOGIN BANNER ── */}
             {loginBanner && (
@@ -209,24 +220,81 @@ export default function ProductDetail() {
                 {/* ── PRODUCT SECTION ── */}
                 <div className="flex flex-col md:flex-row gap-10">
 
-                    {/* Left — Image */}
+
+                    {/* Left — Product Image Gallery */}
                     <div className="flex-1">
-                        <div className="bg-[#13131a] border border-white/10 rounded-3xl p-8 flex items-center justify-center h-96 hover:border-orange-500/30 transition-all">
-                            {products.images?.[0] ? (
+
+                        {/* Main Image */}
+                        <div className="relative bg-[#13131a] border border-white/10 rounded-3xl p-8 flex items-center justify-center h-96 hover:border-orange-500/30 transition-all">
+
+                            {images.length > 0 ? (
                                 <img
-                                    src={products.images[0]}
+                                    src={images[activeImageIndex]}
                                     alt={products.pr_name}
-                                    className="w-full h-full object-contain"
+                                    className="w-full h-full object-contain transition-all duration-300"
                                 />
                             ) : (
                                 <span className="text-8xl">
-                                    {products.sports === 'Cricket'   ? '🏏' :
-                                     products.sports === 'Football'  ? '⚽' :
-                                     products.sports === 'Badminton' ? '🏸' : '🏅'}
+                                    {products.sports === 'Cricket' ? '🏏' :
+                                        products.sports === 'Football' ? '⚽' :
+                                            products.sports === 'Badminton' ? '🏸' : '🏅'}
+                                </span>
+                            )}
+
+                            {/* Previous Button */}
+                            {images.length > 1 && (
+                                <button
+                                    onClick={prevImage}
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-orange-500 text-white w-10 h-10 rounded-full transition-all"
+                                    aria-label="Previous image"
+                                >
+                                    &#10094;
+                                </button>
+                            )}
+
+                            {/* Next Button */}
+                            {images.length > 1 && (
+                                <button
+                                    onClick={nextImage}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-orange-500 text-white w-10 h-10 rounded-full transition-all"
+                                    aria-label="Next image"
+                                >
+                                    &#10095;
+                                </button>
+                            )}
+
+                            {/* Image Counter */}
+                            {images.length > 1 && (
+                                <span className="absolute bottom-4 right-4 bg-black/70 text-white text-xs px-3 py-1 rounded-full">
+                                    {activeImageIndex + 1} / {images.length}
                                 </span>
                             )}
                         </div>
+
+                        {/* Thumbnail Images */}
+                        {images.length > 1 && (
+                            <div className="flex gap-3 mt-4 overflow-x-auto pb-2">
+                                {images.map((image, index) => (
+                                    <button
+                                        key={index}
+                                        onClick={() => setActiveImageIndex(index)}
+                                        className={`shrink-0 w-20 h-20 bg-[#13131a] border rounded-xl p-2 transition-all ${activeImageIndex === index
+                                                ? 'border-orange-500'
+                                                : 'border-white/10 hover:border-orange-500/50'
+                                            }`}
+                                    >
+                                        <img
+                                            src={image}
+                                            alt={`${products.pr_name} image ${index + 1}`}
+                                            className="w-full h-full object-contain"
+                                        />
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
                     </div>
+
 
                     {/* Right — Info */}
                     <div className="flex-1 flex flex-col gap-4">
@@ -249,7 +317,7 @@ export default function ProductDetail() {
                         {/* Rating */}
                         <div className="flex items-center gap-2">
                             <div className="flex">
-                                {[1,2,3,4,5].map((star) => (
+                                {[1, 2, 3, 4, 5].map((star) => (
                                     <span key={star}
                                         className={star <= Math.round(products.rating || 4)
                                             ? 'text-yellow-400' : 'text-gray-600'}>
@@ -350,16 +418,15 @@ export default function ProductDetail() {
                                         <div>
                                             <label className="text-gray-400 text-sm mb-2 block">Rating</label>
                                             <div className="flex gap-1">
-                                                {[1,2,3,4,5].map((star) => (
+                                                {[1, 2, 3, 4, 5].map((star) => (
                                                     <button
                                                         type="button"
                                                         key={star}
                                                         onClick={() => setReviewForm(p => ({ ...p, rating: star }))}
-                                                        className={`text-2xl transition-all hover:scale-110 ${
-                                                            star <= reviewForm.rating
-                                                            ? 'text-yellow-400'
-                                                            : 'text-gray-600'
-                                                        }`}>
+                                                        className={`text-2xl transition-all hover:scale-110 ${star <= reviewForm.rating
+                                                                ? 'text-yellow-400'
+                                                                : 'text-gray-600'
+                                                            }`}>
                                                         ★
                                                     </button>
                                                 ))}
@@ -411,7 +478,7 @@ export default function ProductDetail() {
                                                 </span>
                                             </div>
                                             <div className="flex">
-                                                {[1,2,3,4,5].map((star) => (
+                                                {[1, 2, 3, 4, 5].map((star) => (
                                                     <span key={star}
                                                         className={star <= review.rating
                                                             ? 'text-yellow-400 text-sm'

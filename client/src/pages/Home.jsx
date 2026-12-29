@@ -8,6 +8,7 @@ export default function Home() {
     const [loading, setLoading] = useState(true)
     const [recentlyViewed, setRecentlyViewed] = useState([])
     const [trendingProducts, setTrendingProducts] = useState([])
+    const [bestSellers,setBestSellers] = useState([])
     const [categories, setCategories] = useState([])
     const [products, setProducts] = useState([])
     const navigate = useNavigate()
@@ -18,21 +19,26 @@ export default function Home() {
             if (ids.length === 0) return
             let requests = ids.map(id => axios.get(`/products/${id}`))
 
-            let results = await Promise.all(requests)
-            setRecentlyViewed(results.map(r => r.data))
+            
+            let results = await Promise.allSettled(requests)
+            const validProducts = results.filter(r=>r.status === 'fulfilled')
+            .map(r=>r.value.data)
+            setRecentlyViewed(validProducts)
 
         }
 
         const fetchData = async () => {
             try {
-                const [catRes, prodRes, trendingPrds] = await Promise.all([
+                const [catRes, prodRes, trendingPrds,bestRes] = await Promise.all([
                     axios.get('/category'),
                     axios.get('/products'),
-                    axios.get('/products/trending')
+                    axios.get('/products/trending'),
+                    axios.get('/products/bestsellers')
                 ])
                 setCategories(catRes.data.category)
                 setProducts(prodRes.data.products)
                 setTrendingProducts(trendingPrds.data.products)
+                setBestSellers(bestRes.data.products)
             }
             catch (error) {
                 console.log(error)
@@ -205,6 +211,62 @@ export default function Home() {
 
                 </section>
             )}
+
+            <section className="max-w-7xl mx-auto px-6 py-10">
+
+    <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold">
+            🔥 Best <span className="text-orange-500">Sellers</span>
+        </h2>
+    </div>
+
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+
+        {bestSellers.map((product) => (
+
+            <div
+                key={product._id}
+                onClick={() => navigate(`/products/${product._id}`)}
+                className="bg-[#13131a] border border-white/10 rounded-2xl p-4 cursor-pointer hover:border-orange-500/40 hover:scale-[1.02] transition-all group"
+            >
+
+                <img
+                    src={product.images?.[0]}
+                    alt={product.pr_name}
+                    className="w-full h-56 object-contain rounded-xl p-2"
+                />
+
+                <div className="mt-3">
+
+                    <p className="text-xs text-orange-500 font-semibold uppercase">
+                        {product.brand}
+                    </p>
+
+                    <h3 className="text-sm font-semibold line-clamp-2 group-hover:text-orange-500 transition-colors">
+                        {product.pr_name}
+                    </h3>
+
+                    <div className="flex justify-between items-center mt-2">
+
+                        <span className="text-orange-500 font-bold">
+                            ₹{product.price?.toLocaleString()}
+                        </span>
+
+                        <span className="bg-orange-500/10 text-orange-500 text-xs px-2 py-1 rounded-full">
+                            Sold {product.salesCount || 0}
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        ))}
+
+    </div>
+
+</section>
 
             {/* ── TRENDING PRODUCTS ── */}
             <section className="max-w-7xl mx-auto px-6 py-10">

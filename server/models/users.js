@@ -33,6 +33,8 @@ const userSchema = mongoose.Schema({
        pincode : {type : String, required : true},
        isDefault : { type : Boolean, default : false}
     }],
+    resetPasswordToken:String,
+    resetPasswordTokenExpires:Date,
     createdAt:{
         type:Date,
         default:Date.now

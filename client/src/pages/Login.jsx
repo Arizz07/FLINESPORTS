@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import axios from '../api/axios'
+import { Link } from 'react-router-dom'
+import PasswordInput from '../Components/PasswordInput'
 function Login() {
   const [isLogin,setIsLogin] = useState(true)
   const [error,setError] = useState('')
@@ -171,17 +173,20 @@ function Login() {
 )}
                     {/* Password */}
                     <div className="flex flex-col gap-1">
-                        <label className="text-gray-400 text-sm">Password</label>
-                        <input
-                            type="password"
-                            name="password"
-                            placeholder="Enter your password"
-                            value={form.password}
-                            onChange={handleChange}
-                            required
-                            className="bg-[#0a0a0f] border border-white/10 text-white rounded-xl px-4 py-3 text-sm outline-none focus:border-orange-500/50 transition-all placeholder-gray-600"
+                       <PasswordInput
+                       value={form.password}
+                       onChange={handleChange}
                         />
                     </div>
+
+                    <div className="text-right mt-2">
+  <Link
+    to="/forgot-password"
+    className="text-orange-500 text-sm hover:underline"
+  >
+    Forgot Password?
+  </Link>
+</div>
 
                     {/* Error / Success message */}
                     {error && (

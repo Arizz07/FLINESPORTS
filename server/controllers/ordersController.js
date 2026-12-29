@@ -35,12 +35,26 @@ export const placeOrder = async (req,res)=>{
             deliveryAddress
             
         })
-        await newOrder.save();
+       
         for(const item of existsCart.items){
-            await products.findByIdAndUpdate(item.pr_id._id,{
-                $inc:{salesCount:item.quantity}
-            })
+            if(item.pr_id.stock < item.quantity){
+        return res.status(400).json({
+            message: `${item.pr_id.pr_name} has only ${item.pr_id.stock} left in stock`
+        });
+    }
         }
+
+        if(paymentMethod === 'cod'){
+
+             for(const item of existsCart.items){
+            await products.findByIdAndUpdate(item.pr_id._id,{
+                $inc:{stock:-item.quantity}
+            })
+
+        }
+         await cart.findOneAndDelete({userId});
+        }
+         await newOrder.save();
         if(req.user.email ){
             try {
                 await sendEmail({
@@ -60,7 +74,7 @@ export const placeOrder = async (req,res)=>{
             }
             
         }
-        await cart.findOneAndDelete({userId});
+       
         console.log(newOrder.totalAmount);
         
         res.status(201).json({message:"Order placed successfully",order:newOrder});
@@ -223,21 +237,39 @@ export const verifyPayment = async (req,res)=>{
         if(generatedSignature !== razorpay_signature){
             return res.status(400).json({message:"Invalid payment signature"});
         }
+        await cart.findOneAndDelete({userId:order.userId})
         order.paymentStatus = "paid";
         order.status = "confirmed";
         order.razorpayPaymentId = razorpay_payment_id;  
+        const populatedOrder = await orders.findById(orderId).populate('items.pr_id')
+
+        for(const item of populatedOrder.items){
+            const product = await products.findById(item.pr_id._id)
+            if(product.stock < item.quantity){
+                 return res.status(400).json({
+            message:`${product.pr_name} is out of stock`
+        });
+            }
+            await products.findByIdAndUpdate(item.pr_id._id,{
+                $inc:{
+                    salesCount:item.quantity,
+                    stock:-item.quantity
+                }
+            })
+        }
         await order.save();
+
          if(req.user.email ){
             try {
                 await sendEmail({
                 to:req.user.email,
                 subject:"Order Confirmed - FlineSports",
-                html: orderPlacedTemplate({
+                html: orderConfirmedTemplate({
                     name:req.user.name,
                     phone:req.user.phone,
-                    items:newOrder.items,
-                    orderId:newOrder._id,
-                    totalAmount:newOrder.totalAmount
+                    items:order.items,
+                    orderId:order._id,
+                    totalAmount:order.totalAmount
                 })
             })
             } catch (error) {
@@ -248,6 +280,8 @@ export const verifyPayment = async (req,res)=>{
         res.status(200).json({message:"Payment verified and order updated successfully",order});
 
     } catch (error) {
+        console.log(error);
+        
         return res.status(500).json({message:"Internal Server Error",error:error.message});
     }
 }

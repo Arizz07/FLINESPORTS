@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import axios from '../api/axios'
+import Analytics from '../Components/Analytics/AnalyticsStats'
+import AnalyticsStats from '../Components/Analytics/AnalyticsStats'
 
 function AdminDashboard() {
     const [stats, setStats] = useState({
@@ -8,6 +10,7 @@ function AdminDashboard() {
         totalProducts: 0,
         totalRevenue: 0
     })
+    const [range,setRange] = useState('7d');
 
     const [orders, setOrders] = useState([])
     const [users, setUsers] = useState([])
@@ -18,6 +21,15 @@ function AdminDashboard() {
     const [toast, setToast] = useState(null)
     const [showAddProduct, setShowAddProduct] = useState(false)
     const [editProduct, setEditProduct] = useState(null)
+    const [productSpecs,setProductSpecs] = useState([{key:'',value:''}])
+    const [analytics,setAnalytics] = useState({
+        summary:{},
+        revenueChart:[],
+        orderStatus:[],
+        topProducts:[],
+        lowStock:[],
+        recentOrders:[]
+    })
 
     const [productForm, setProductForm] = useState({
         pr_name: '', brand: '', price: '', stock: '', sports: '',
@@ -37,21 +49,24 @@ function AdminDashboard() {
     const fetchAll = async () => {
         try {
             setLoading(true)
-            const [orderRes, productRes, usersRes] = await Promise.all([
+            const [orderRes, productRes, usersRes,analRes] = await Promise.all([
                 axios.get('/orders'),
                 axios.get('/products'),
-                axios.get('/auth/admin/users')
+                axios.get('/auth/admin/users'),
+                axios.get('/auth/analytics')
+
             ])
+            await fetchAnalytics(range)
             let allOrders = orderRes.data.orders || [];
             let allProducts = productRes.data.products || [];
-            console.log("products", allProducts);
-
             let allUsers = usersRes.data.users || [];
+            let getAnalytics = analRes.data || []
 
 
             setOrders(allOrders)
             setProducts(allProducts)
             setUsers(allUsers)
+            setAnalytics(getAnalytics)
 
             const revenue = allOrders.reduce((sum, a) => sum + (a.totalAmount || 0), 0)
             setStats({
@@ -66,6 +81,16 @@ function AdminDashboard() {
             setLoading(false)
         }
 
+    }
+
+    const fetchAnalytics = async (selectedRange = '7d') => {
+        try {
+            const res  = await axios.get(`/auth/analytics?range=${selectedRange}`)
+            setAnalytics(res.data)
+
+        } catch (error) {
+            showToast('error', "Failed to fetch analytics")
+        }
     }
 
     const handleStatusChange = async (orderId, status) => {
@@ -93,7 +118,14 @@ function AdminDashboard() {
     const handleProductSubmit = async (e) => {
         e.preventDefault()
         try {
+
             const formData = new FormData();
+            const specObject = {};
+            productSpecs.forEach(spec =>{
+                if(spec.key && spec.value){
+                    specObject[spec.key] = spec.value
+                }
+            })
             formData.append("pr_name", productForm.pr_name)
             formData.append('brand', productForm.brand);
             formData.append('stock', productForm.stock);
@@ -101,7 +133,7 @@ function AdminDashboard() {
             formData.append('price', productForm.price);
             formData.append('description', productForm.description);
             formData.append('category', productForm.category);
-            formData.append('specs', JSON.stringify(productForm.specs))
+            formData.append('specs', JSON.stringify(specObject))
             productImages.forEach(image => formData.append('images', image))
 
 
@@ -124,9 +156,10 @@ function AdminDashboard() {
             setShowAddProduct(false)
             setProductForm({
                 pr_name: '', brand: '', price: '', stock: '', sports: '',
-                description: '', category: '', specs: {}
+                description: '', category: '',
             })
             setProductImages([])
+            setProductSpecs([])
             fetchAll()
         } catch (err) {
             showToast('error', "Failed to save product")
@@ -134,6 +167,7 @@ function AdminDashboard() {
     }
 
     const openEditProduct = (product) => {
+        
         setEditProduct(product)
         setProductForm({
             pr_name: product.pr_name,
@@ -145,6 +179,11 @@ function AdminDashboard() {
             category: product.category,
             specs: product.specs || {}
         })
+        if(product.specs){
+            setProductSpecs(Object.entries(product.specs).map(([key,value])=>({
+                key,value
+            })))
+        }
         setProductImages([])
         setShowAddProduct(true)
     }
@@ -292,6 +331,69 @@ function AdminDashboard() {
   </div>
 )}
 
+<div className="md:col-span-2">
+  <label className="text-gray-400 text-xs uppercase tracking-wider mb-2 block">
+    Specifications
+  </label>
+
+  <div className="flex flex-col gap-3">
+    {productSpecs.map((spec, index) => (
+      <div key={index} className="flex gap-2">
+
+        <input
+          type="text"
+          placeholder="Weight"
+          value={spec.key}
+          onChange={(e) => {
+            const updated = [...productSpecs]
+            updated[index].key = e.target.value
+            setProductSpecs(updated)
+          }}
+          className="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm"
+        />
+
+        <input
+          type="text"
+          placeholder="86g"
+          value={spec.value}
+          onChange={(e) => {
+            const updated = [...productSpecs]
+            updated[index].value = e.target.value
+            setProductSpecs(updated)
+          }}
+          className="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm"
+        />
+
+        <button
+          type="button"
+          onClick={() =>
+            setProductSpecs(prev =>
+              prev.filter((_, i) => i !== index)
+            )
+          }
+          className="bg-red-500 px-3 rounded-xl"
+        >
+          ✕
+        </button>
+
+      </div>
+    ))}
+
+    <button
+      type="button"
+      onClick={() =>
+        setProductSpecs(prev => [
+          ...prev,
+          { key: "", value: "" }
+        ])
+      }
+      className="bg-white/5 border border-white/10 rounded-xl py-2 text-sm hover:border-orange-500"
+    >
+      + Add Specification
+    </button>
+  </div>
+</div>
+
 
                             <div className="md:col-span-2 flex gap-3">
                                 <button type="submit"
@@ -336,52 +438,9 @@ function AdminDashboard() {
                 </div>
 
                 {/* ── OVERVIEW TAB ── */}
-                {activeTab === 'overview' && (
-                    <div className="flex flex-col gap-6">
-
-                        {/* Stats Grid */}
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            {[
-                                { label: 'Total Orders', value: stats.totalOrders, icon: '📦', color: 'from-blue-500/20 to-blue-500/5', border: 'border-blue-500/20' },
-                                { label: 'Total Revenue', value: `₹${stats.totalRevenue?.toLocaleString()}`, icon: '💰', color: 'from-green-500/20 to-green-500/5', border: 'border-green-500/20' },
-                                { label: 'Total Users', value: stats.totalUsers, icon: '👥', color: 'from-purple-500/20 to-purple-500/5', border: 'border-purple-500/20' },
-                                { label: 'Total Products', value: stats.totalProducts, icon: '🏅', color: 'from-orange-500/20 to-orange-500/5', border: 'border-orange-500/20' },
-                            ].map((stat) => (
-                                <div key={stat.label}
-                                    className={`bg-linear-to-br ${stat.color} border ${stat.border} rounded-2xl p-5`}>
-                                    <p className="text-3xl mb-3">{stat.icon}</p>
-                                    <p className="text-2xl font-extrabold text-white">{stat.value}</p>
-                                    <p className="text-gray-400 text-sm mt-1">{stat.label}</p>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Recent Orders */}
-                        <div className="bg-[#13131a] border border-white/10 rounded-2xl p-6">
-                            <h2 className="font-bold text-lg mb-4">
-                                Recent <span className="text-orange-500">Orders</span>
-                            </h2>
-                            <div className="flex flex-col gap-3">
-                                {orders.slice(0, 5).map((order) => {
-                                    const config = statusConfig[order.status] || statusConfig.pending
-                                    return (
-                                        <div key={order._id}
-                                            className="flex items-center justify-between bg-[#0a0a0f] rounded-xl p-3">
-                                            <div>
-                                                <p className="text-white text-sm font-mono">#{order._id?.slice(-8).toUpperCase()}</p>
-                                                <p className="text-gray-500 text-xs">{order.items?.length} items</p>
-                                            </div>
-                                            <p className="text-orange-500 font-bold">₹{order.totalAmount?.toLocaleString()}</p>
-                                            <span className={`text-xs font-semibold px-3 py-1 rounded-full ${config.color} ${config.bg}`}>
-                                                {config.label}
-                                            </span>
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        </div>
-                    </div>
-                )}
+            {activeTab === "overview" && (
+    <AnalyticsStats analytics={analytics} />
+)}
 
                 {/* ── ORDERS TAB ── */}
                 {activeTab === 'orders' && (

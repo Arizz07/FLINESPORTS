@@ -12,6 +12,8 @@ import Checkout from './pages/Checkout'
 import OrderSuccess from './pages/OrderSuccess'
 import ProtectedRoute from './Components/ProtectedRoute'
 import AdminDashboard from './pages/AdminDashboard'
+import ForgetPassword from './pages/ForgetPassword'
+import ResetPassword from './pages/ResetPassword'
 
 export default function App() {
   return (
@@ -27,6 +29,8 @@ export default function App() {
         <Route path='/profile' element={<Profile />} />
         <Route path='/checkout' element={<Checkout />} />
         <Route path='/order-success' element={<OrderSuccess />} />
+        <Route path='/forgot-password' element={<ForgetPassword />} />
+        <Route path='/reset-password/:token' element={<ResetPassword />} />
 
         //admin only routes
         <Route path='/admin' element={
@@ -35,11 +39,11 @@ export default function App() {
           </ProtectedRoute>
         } />
 
-        <Route path='/admin' element={
+        {/* <Route path='/admin' element={
           <ProtectedRoute>
 
           </ProtectedRoute>
-        } />
+        } /> */}
     </Routes>
    </BrowserRouter>
   )

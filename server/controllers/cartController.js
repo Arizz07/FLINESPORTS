@@ -65,27 +65,33 @@ export const getCart = async (req,res)=>{
 
 export const updateCart = async (req, res) => {
     try {
-        console.log("reached");
         
         const userId = req.user._id;
         const { pr_id } = req.params;
         const { quantity } = req.body;
-        console.log({pr_id,quantity});
-        
         
         const carts = await cart.findOne({userId});
         if(!carts){
             return res.status(404).json({message:"Cart Not Found"});
         }
         const existItem = carts.items.find(item => item.pr_id.toString() === pr_id);
-        console.log("existItem",existItem);
+   
         if(!existItem){
             return res.status(404).json({message:"Product not found in cart"});
-
         }
         if(quantity <= 0){
             return res.status(400).json({message:"Quantity must be greater than zero"});
         }
+
+        const product =  await products.findById(pr_id);
+        if(!product){
+            return res.status(404).json({message:"Product not found"});
+        }
+
+        if(quantity > product.stock){
+             return res.status(400).json({message: `Only ${product.stock} available`});
+        }
+        
         existItem.quantity = quantity;
         await carts.save();
         return res.status(200).json({message:"Cart updated successfully",cart:carts});

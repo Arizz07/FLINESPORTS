@@ -4,6 +4,11 @@ export const getProducts = async (req,res) =>{
     try {
         
         const {q,sports,category,brand,minPrice,maxPrice,sort} = req.query;
+        const page = Number(req.query.page) || 1;
+        const limit  = Number(req.query.limit) || 8;
+        console.log("page",page,"limit",limit)
+
+
         let filter = {};
 
         if(sports){
@@ -39,12 +44,15 @@ export const getProducts = async (req,res) =>{
         sortOptions.rating = -1;
        }
 
-        const getAllProducts = await products.find(filter).sort(sortOptions);
+       const totalProducts = await products.countDocuments(filter)
+        const getAllProducts = await products.find(filter).skip((page -1)*limit).limit(limit).sort(sortOptions);
         // if(getAllProducts.length === 0){
         //     return res.status(404).json({message:"No products found"});
         // }
-        res.status(200).json({products:getAllProducts});
+        res.status(200).json({products:getAllProducts,currentPage:page,totalPages:Math.ceil(totalProducts / limit),totalProducts});
     } catch (error) {
+        console.log(error);
+        
         res.status(500).json({message:"Internal server error"});
     }
 }
@@ -68,7 +76,13 @@ export const getProductsByID = async (req,res) =>{
 
 export const createProduct = async (req,res) =>{
     try{
-        const {pr_name,price,description,category,sports,brand,stock,specs} = req.body;
+        const {pr_name,price,description,category,sports,brand,stock} = req.body;
+       
+        
+        let specs = {}
+        if(req.body.specs){
+            specs = JSON.parse(req.body.specs)
+        }
         const imageUrls = req.files.map(file => file.path)
         const newProduct =  new products({
             pr_name,
@@ -81,10 +95,12 @@ export const createProduct = async (req,res) =>{
             stock,
             specs
         })
+        
         await newProduct.save();
        
         res.status(201).json({message:"Product created successfully",newProduct})
     }catch(error){ 
+        console.log(error);
         
         res.status(500).json({message:"Internal server error"})
     }
@@ -105,6 +121,10 @@ export const updateProduct = async (req,res) =>{
         if(req.files.length > 0 ){
             imageUrls = req.files.map(file => file.path)
         }
+        let specs = {}
+        if(req.body.specs){
+            specs = JSON.parse(req.body.specs)
+        }
 
         const updatedProduct = await products.findByIdAndUpdate(id,{
             pr_name:req.body.pr_name,
@@ -112,7 +132,7 @@ export const updateProduct = async (req,res) =>{
             description:req.body.description,
             sports:req.body.sports,
             category:req.body.category,
-            spec:req.body.spec ? JSON.stringify(req.body.spec) : {},
+            specs,
             images: imageUrls,
             price:Number(req.body.price),
             stock:Number(req.body.stock),
@@ -147,5 +167,14 @@ export const getTrendingProducts = async (req,res) =>{
         res.status(200).json({products:trendingProducts})
     } catch(error){
         res.status(500).json({message:"Internal server error"})
+    }
+}
+
+export const getBestSellers = async(req,res) =>{
+    try {
+        const bestSellers = await products.find().sort({salesCount:-1}).limit(8)
+        res.status(200).json({products:bestSellers})
+    } catch (err) {
+        res.status(500).json({message:"Internal server error"})  
     }
 }
