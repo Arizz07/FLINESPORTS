@@ -22,10 +22,21 @@ export const createReview = async (req,res)=>{
             userId,
             pr_id,
             rating,
-            comment
+            comment,
+            createdAt: new Date()
         });
 
         await newReview.save();
+
+        const ratingAgg = await reviews.aggregate([
+            { $match: { pr_id: existsProduct._id } },
+            { $group: { _id: '$pr_id', avgRating: { $avg: '$rating' } } }
+        ]);
+        const avgRating = ratingAgg[0]?.avgRating
+            ? Math.round(ratingAgg[0].avgRating * 10) / 10
+            : 0;
+        await products.findByIdAndUpdate(pr_id, { rating: avgRating });
+
         res.status(201).json({message:"Review created successfully", review:newReview});
     } catch (error) {
         
@@ -37,12 +48,9 @@ export const getReviews = async (req,res)=>{
     try {
         const {pr_id} = req.params;
         
-        const reviewsList = await reviews.find({pr_id});
+        const reviewsList = await reviews.find({pr_id}).populate('userId', 'name');
         console.log(reviewsList);
         
-        if(reviewsList.length === 0){
-            return res.status(404).json({message:"No reviews found for this product"});
-        }
         res.status(200).json({reviews:reviewsList});
     } catch (error) {
         return res.status(500).json({message:"Internal Server Error",error:error.message});

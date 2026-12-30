@@ -120,10 +120,10 @@ export const updateProduct = async (req,res) =>{
        }
 
         let imageUrls = existingProduct.images;
-        if(req.files.length > 0 ){
+        if(req.files?.length > 0 ){
             imageUrls = req.files.map(file => file.path)
         }
-        let specs = {}
+        let specs = existingProduct.specs;
         if(req.body.specs){
             specs = JSON.parse(req.body.specs)
         }
@@ -165,7 +165,7 @@ export const deleteProduct = async (req,res) =>{
 
 export const getTrendingProducts = async (req,res) =>{
     try {
-        const trendingProducts = await products.find().sort({salesCount:-1}).limit(8)
+        const trendingProducts = await products.find().sort({rating:-1, salesCount:-1}).limit(8)
         res.status(200).json({products:trendingProducts})
     } catch(error){
         res.status(500).json({message:"Internal server error"})

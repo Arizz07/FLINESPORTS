@@ -274,7 +274,7 @@ export const getAnalytics = async (req,res)=>{
         let matchDate = new Date();
         let groupId = {}
         if(range === '7d'){
-            matchDate.setDate(matchDate.getDate()-30);
+            matchDate.setDate(matchDate.getDate() - 7);
             groupId = {
                 $dateToString:{
                     format: '%d %b',
@@ -380,7 +380,7 @@ export const getAnalytics = async (req,res)=>{
         const businessStats = {
             todayRevenue : todayRevenue[0]?.revenue || 0,
             monthRevenue: monthRevenue[0]?.revenue || 0,
-            averageOrderValue: summary.totalOrders ? Math.round(summary.totalRevenue / summary.totalOrders) : 0,
+            averageOrderValue: paidOrders ? Math.round(summary.totalRevenue / paidOrders) : 0,
             paidOrders
         }
       
@@ -399,12 +399,15 @@ export const getAnalytics = async (req,res)=>{
                     _id:groupId,
                     revenue:{
                         $sum:'$totalAmount'
+                    },
+                    sortDate:{
+                        $min:'$createdAt'
                     }
                 }
             },
             {
                 $sort:{
-                    _id:1
+                    sortDate:1
                 }
             }
         ])

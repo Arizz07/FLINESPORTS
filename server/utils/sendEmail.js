@@ -22,7 +22,7 @@ export const sendEmail = async ({to,subject,html}) =>{
         console.log("Email sent SuccessFully");
         
     } catch (error) {
-        console.log("Something went wrong");
+        console.log("Email sending failed:", error.message);
         
     }
 }

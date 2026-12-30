@@ -472,7 +472,7 @@ export default function ProductDetail() {
                                         <div className="flex items-center justify-between mb-2">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                                                    {review.userId?.name?.charAt(0) || 'U'}
+                                                    {review.userId?.name?.charAt(0) || 'User'}
                                                 </div>
                                                 <span className="text-white text-sm font-semibold">
                                                     {review.userId?.name || 'User'}

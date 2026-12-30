@@ -5,6 +5,8 @@ import crypto from 'crypto';
 import { sendEmail } from '../utils/sendEmail.js';
 import orderPlacedTemplate from '../utils/EmailTemplates/orderPlaced.js';
 import orderConfirmedTemplate from '../utils/EmailTemplates/orderConfirmed.js';
+import orderShippedTemplate from '../utils/EmailTemplates/orderShpped.js';
+import orderDeliveredTemplate from '../utils/EmailTemplates/orderDelivered.js';
 import users from '../models/users.js';
 import { log } from 'console';
 import products from '../models/products.js';
@@ -17,17 +19,30 @@ export const placeOrder = async (req,res)=>{
         if(!existsCart || existsCart.items.length === 0){
             return res.status(404).json({message:"Cart is Empty"});
         }
-        const subTotal = existsCart.items.reduce((total,item)=>total + item.price * item.quantity,0);
+
+        for(const item of existsCart.items){
+            if(!item.pr_id){
+                return res.status(404).json({message:"One or more products in your cart no longer exist"});
+            }
+            if(item.pr_id.stock < item.quantity){
+                return res.status(400).json({
+                    message: `${item.pr_id.pr_name} has only ${item.pr_id.stock} left in stock`
+                });
+            }
+        }
+
+        const orderItems = existsCart.items.map(item=>({
+            pr_id:item.pr_id._id,
+            pr_name:item.pr_id.pr_name,
+            quantity:item.quantity,
+            price:item.pr_id.price
+        }));
+        const subTotal = orderItems.reduce((total,item)=>total + item.price * item.quantity,0);
         const deliveryFee = subTotal >= 999 ? 0 : 99;
         const totalAmount = subTotal + deliveryFee;
         const newOrder = new orders({
             userId,
-            items:existsCart.items.map(item=>({
-                pr_id:item.pr_id,
-                pr_name:item.pr_id.pr_name,
-                quantity:item.quantity,
-                price:item.price
-            })),
+            items:orderItems,
             subTotal,
             deliveryFee,
             totalAmount,
@@ -35,27 +50,30 @@ export const placeOrder = async (req,res)=>{
             deliveryAddress
             
         })
-       
-        for(const item of existsCart.items){
-            if(item.pr_id.stock < item.quantity){
-        return res.status(400).json({
-            message: `${item.pr_id.pr_name} has only ${item.pr_id.stock} left in stock`
-        });
-    }
-        }
 
         if(paymentMethod === 'cod'){
-
-             for(const item of existsCart.items){
-            await products.findByIdAndUpdate(item.pr_id._id,{
-                $inc:{stock:-item.quantity}
-            })
-
-        }
-         await cart.findOneAndDelete({userId});
+            const decrementedItems = [];
+            for(const item of orderItems){
+                const updatedProduct = await products.findOneAndUpdate(
+                    { _id: item.pr_id, stock: { $gte: item.quantity } },
+                    { $inc: { stock: -item.quantity, salesCount: item.quantity } }
+                );
+                if(!updatedProduct){
+                    for(const dec of decrementedItems){
+                        await products.findByIdAndUpdate(dec.id, {
+                            $inc: { stock: dec.quantity, salesCount: -dec.quantity }
+                        });
+                    }
+                    return res.status(400).json({
+                        message: `${item.pr_name} is out of stock`
+                    });
+                }
+                decrementedItems.push({ id: item.pr_id, quantity: item.quantity });
+            }
+            await cart.findOneAndDelete({userId});
         }
          await newOrder.save();
-        if(req.user.email ){
+        if(paymentMethod === 'cod' && req.user.email ){
             try {
                 await sendEmail({
                 to:req.user.email,
@@ -89,9 +107,6 @@ export const getMyOrders = async (req,res)=>{
         console.log("reached to orders");
         
         const myOrders = await orders.find({userId}).populate('items.pr_id');
-        if(myOrders.length === 0){
-            return res.status(404).json({message:"No Orders Found"});
-        }
         res.status(200).json({orders:myOrders});
     } catch (error) {
         return res.status(500).json({message:"Internal Server Error",error:error.message});
@@ -120,9 +135,6 @@ export const getOrders = async (req,res)=>{
 export const getAllOrders = async (req,res)=>{
     try {
         const allOrders =  await orders.find();
-        if(allOrders.length === 0){
-            return res.status(404).json({message:"No Orders Found"});
-        }
         res.status(200).json({orders:allOrders});
     } catch (error) {
         return res.status(500).json({message:"Internal Server Error",error:error.message}); 
@@ -163,7 +175,7 @@ export const updateOrdersStatus = async (req,res)=>{
                 console.log("confirmed",user.email);
                 
             } catch (err) {
-                res.status(500).json({message:'Error in Mail'})
+                return res.status(500).json({message:'Error in Mail'})
             }
         }
         if(order.status === 'shipped'){
@@ -171,15 +183,15 @@ export const updateOrdersStatus = async (req,res)=>{
                 await sendEmail({
                     to:user.email,
                     subject:'📦 Your Order Has Been Shipped - FlineSports',
-                    html:orderConfirmedTemplate({
+                    html:orderShippedTemplate({
                         name:user.name,
                         orderId:order._id,
                     })
                 })
-                console.log("shipped",req.user.email);
+                console.log("shipped",user.email);
                 
             } catch (err) {
-                res.status(500).json({message:'Error in Mail'})
+                return res.status(500).json({message:'Error in Mail'})
             }
         }
          if(order.status === 'delivered'){
@@ -187,13 +199,13 @@ export const updateOrdersStatus = async (req,res)=>{
                 await sendEmail({
                     to:user.email,
                     subject:'🎉 Order Delivered Successfully - FlineSports',
-                    html:orderConfirmedTemplate({
+                    html:orderDeliveredTemplate({
                         name:user.name,
                         orderId:order._id,
                     })
                 })
             } catch (err) {
-                res.status(500).json({message:'Error in Mail'})
+                return res.status(500).json({message:'Error in Mail'})
             }
         }
 
@@ -201,8 +213,6 @@ export const updateOrdersStatus = async (req,res)=>{
         res.status(200).json({message:"Order status updated successfully",order});
     } catch (error) {
         return res.status(500).json({message:"Internal Server Error",error:error.message});
-        console.log(error);
-        
     }
 }
 

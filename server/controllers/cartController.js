@@ -7,6 +7,9 @@ export const addToCart = async (req,res)=>{
         console.log("reached",pr_id,quantity);
         
         quantity = Number(quantity);
+        if(!Number.isFinite(quantity) || quantity <= 0){
+            return res.status(400).json({message:"Quantity must be greater than zero"});
+        }
         const userId = req.user._id
         const foundProduct = await products.findById(pr_id);
         if(!foundProduct){
@@ -14,6 +17,9 @@ export const addToCart = async (req,res)=>{
         }
         const carts = await cart.findOne({userId})
         if(!carts){
+            if(quantity > foundProduct.stock){
+                return res.status(400).json({message:`Only ${foundProduct.stock} available`});
+            }
             const newCart = new cart({
                 userId,
                 items:[{
@@ -27,8 +33,12 @@ export const addToCart = async (req,res)=>{
             return res.status(201).json({message:"Product added to cart successfully",cart:newCart})
         }
         const existsItem = carts.items.find(item => item.pr_id.toString() === pr_id);
+        const newQuantity = existsItem ? existsItem.quantity + quantity : quantity;
+        if(newQuantity > foundProduct.stock){
+            return res.status(400).json({message:`Only ${foundProduct.stock} available`});
+        }
         if(existsItem){
-            existsItem.quantity += quantity;
+            existsItem.quantity = newQuantity;
         }else{
             carts.items.push({
                 pr_id,
@@ -50,7 +60,7 @@ export const getCart = async (req,res)=>{
         
         const carts = await cart.findOne({userId}).populate('items.pr_id');
         if(!carts){
-            return res.status(404).json({message:"Cart Not Found"});
+            return res.status(200).json({items:[]});
         }
         
         return res.status(200).json(carts)

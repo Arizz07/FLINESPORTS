@@ -3,14 +3,17 @@ import mongoose from "mongoose";
 const reviewSchema = mongoose.Schema({
     userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref:'User'
+    ref:'users'
     },
     pr_id: {type: mongoose.Schema.Types.ObjectId, 
-        ref:'Product'
+        ref:'products'
     },
     rating: Number,      
     comment: String,
-    createdAt: Date
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
 })
 
 export default mongoose.model("reviews",reviewSchema);

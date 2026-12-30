@@ -19,9 +19,6 @@ export const createCategory = async (req,res)=>{
 export const getCategory = async (req,res)=>{
     try {
         const allCategory = await category.find();
-        if(allCategory.length === 0){
-            return res.status(404).json({message:"No Category Found"});
-        }
         res.status(200).json({message:"category fetched successfully",category:allCategory})
     } catch (error) {
          return res.status(500).json({message:"Internal server error"});
