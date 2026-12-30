@@ -7,8 +7,8 @@ const router  = express.Router();
 
 router.get('/',getProducts);
 router.post('/',protect,adminOnly, upload.array("images",5),createProduct);
-router.get('/trending',protect,getTrendingProducts)
-router.get('/bestsellers',protect,getBestSellers)
+router.get('/trending',getTrendingProducts)
+router.get('/bestsellers',getBestSellers)
 router.get('/:id',getProductsByID);
 router.put('/:id',protect,adminOnly,upload.array("images",5),updateProduct);
 router.delete('/:id',protect,adminOnly,deleteProduct);

@@ -103,7 +103,7 @@ export default function Checkout() {
 
     const handleSetDefault = async (addrId) => {
         try {
-            await axios.put(`/auth/set-default/${addrId}`)
+            await axios.post(`/auth/set-default/${addrId}`)
             fetchAddresses()
             showToast('Default address updated!', 'success')
         } catch(err) {
@@ -258,7 +258,7 @@ export default function Checkout() {
                                                 <div className="flex-1">
                                                     <div className="flex items-center gap-2 mb-1">
                                                         <p className="text-white font-semibold text-sm">
-                                                            {addr.fullName}
+                                                            {addr.fullname}
                                                         </p>
                                                         {addr.isDefault && (
                                                             <span className="bg-orange-500/20 text-orange-500 text-xs px-2 py-0.5 rounded-full">

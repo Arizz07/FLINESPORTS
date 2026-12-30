@@ -32,7 +32,7 @@ export default function App() {
         <Route path='/forgot-password' element={<ForgetPassword />} />
         <Route path='/reset-password/:token' element={<ResetPassword />} />
 
-        //admin only routes
+        {/* admin only routes */}
         <Route path='/admin' element={
           <ProtectedRoute adminOnly={true}>
             <AdminDashboard />

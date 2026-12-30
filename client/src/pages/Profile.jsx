@@ -29,7 +29,7 @@ export default function Profile() {
 
     // New address form
     const [newAddress, setNewAddress] = useState({
-        fullName: '', phone: '', line1: '',
+        fullname: '', phone: '', line1: '',
         line2: '', city: '', state: '', pincode: '', isDefault: false
     })
 
@@ -57,7 +57,7 @@ export default function Profile() {
         e.preventDefault()
         try {
             setLoading(true)
-            const res = await axios.put('/auth/profile', profileForm)
+            const res = await axios.put('/auth/update-profile', profileForm)
             login(res.data.user, localStorage.getItem('token'))
             showToast('Profile updated! ✅', 'success')
         } catch(err) {
@@ -80,7 +80,7 @@ export default function Profile() {
         }
         try {
             setLoading(true)
-            await axios.put('/auth/password', {
+            await axios.put('/auth/change-password', {
                 oldPassword: passwordForm.oldPassword,
                 newPassword: passwordForm.newPassword,
             })
@@ -98,10 +98,10 @@ export default function Profile() {
         e.preventDefault()
         try {
             setLoading(true)
-            const res = await axios.post('/auth/addresses', newAddress)
-            setAddresses(res.data.addresses)
+            const res = await axios.post('/auth/address', newAddress)
+            setAddresses(res.data.address)
             setShowAddForm(false)
-            setNewAddress({ fullName: '', phone: '', line1: '', line2: '', city: '', state: '', pincode: '', isDefault: false })
+            setNewAddress({ fullname: '', phone: '', line1: '', line2: '', city: '', state: '', pincode: '', isDefault: false })
             showToast('Address added! ✅', 'success')
         } catch(err) {
             showToast('Failed to add address!', 'error')
@@ -113,7 +113,7 @@ export default function Profile() {
     // ── Delete Address ──
     const handleDeleteAddress = async (addressId) => {
         try {
-            await axios.delete(`/auth/addresses/${addressId}`)
+            await axios.delete(`/auth/address/${addressId}`)
             setAddresses(addresses.filter(a => a._id !== addressId))
             showToast('Address deleted!', 'success')
         } catch(err) {
@@ -124,7 +124,7 @@ export default function Profile() {
     // ── Set Default ──
     const handleSetDefault = async (addressId) => {
         try {
-            await axios.put(`/auth/addresses/${addressId}/default`)
+            await axios.post(`/auth/set-default/${addressId}`)
             fetchAddresses()
             showToast('Default address updated! ✅', 'success')
         } catch(err) {
@@ -344,7 +344,7 @@ export default function Profile() {
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex-1">
                                                     <div className="flex items-center gap-2 mb-1">
-                                                        <p className="text-white font-semibold text-sm">{addr.fullName}</p>
+                                                        <p className="text-white font-semibold text-sm">{addr.fullname}</p>
                                                         {addr.isDefault && (
                                                             <span className="bg-orange-500/20 text-orange-500 text-xs px-2 py-0.5 rounded-full">
                                                                 Default
@@ -382,7 +382,7 @@ export default function Profile() {
                             <form onSubmit={handleAddAddress} className="flex flex-col gap-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {[
-                                        { key: 'fullName', label: 'Full Name',     placeholder: 'Full name',           span: 1 },
+                                        { key: 'fullname', label: 'Full Name',     placeholder: 'Full name',           span: 1 },
                                         { key: 'phone',    label: 'Phone',         placeholder: 'Phone number',        span: 1 },
                                         { key: 'line1',    label: 'Address Line 1', placeholder: 'House no, Street',   span: 2 },
                                         { key: 'line2',    label: 'Address Line 2 (Optional)', placeholder: 'Landmark', span: 2 },

@@ -130,7 +130,8 @@ export default function ProductDetail() {
         }
     }
 
-    const handleReviewSubmit = async () => {
+    const handleReviewSubmit = async (e) => {
+        e.preventDefault()
         if (!user) {
             setLoginBanner(true)
             return
