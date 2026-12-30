@@ -1,10 +1,12 @@
+import escapeHtml from '../escapeHtml.js';
+
 const resetPasswordTemplate = ({name,link}) => `
 <div>
-<h2>Hello ${name}</h2>
+<h2>Hello ${escapeHtml(name)}</h2>
 
 <p>Click below to reset your password:</p>
 
-<a href="${link}">
+<a href="${escapeHtml(link)}">
 Reset Password
 </a>
 

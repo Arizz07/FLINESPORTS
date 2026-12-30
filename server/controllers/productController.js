@@ -1,5 +1,7 @@
 import products from '../models/products.js';
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export const getProducts = async (req,res) =>{
     try {
         
@@ -30,7 +32,7 @@ export const getProducts = async (req,res) =>{
             }
         }
         if(q){
-            filter.pr_name = {$regex:q,$options:"i"};
+            filter.pr_name = {$regex:escapeRegex(String(q)),$options:"i"};
         }
 
        let sortOptions = {};

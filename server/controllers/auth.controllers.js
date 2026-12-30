@@ -13,24 +13,21 @@ import { format } from 'path';
 export const register = async (req, res) => {
     try {
         const { name, email, phone, password, address } = req.body;
-        console.log(email);
+        const normalizedEmail = email?.trim().toLowerCase();
+        const normalizedPhone = phone?.trim();
 
-
-        const existUser = await users.findOne({ phone });
-        console.log(existUser);
+        const existUser = await users.findOne({
+            $or: [{ phone: normalizedPhone }, { email: normalizedEmail }]
+        });
 
         if (existUser) {
-            if (existUser.email === email) {
-                return res.status(400).json({ message: "User already registered with this credentials" });
-            }
             return res.status(400).json({ message: "User already registered with this credentials" });
-
         }
         const hashedPassword = await bcrypt.hash(password, 10);
         const newUser = new users({
             name,
-            email,
-            phone,
+            email: normalizedEmail,
+            phone: normalizedPhone,
             password: hashedPassword,
             address,
 
@@ -40,6 +37,9 @@ export const register = async (req, res) => {
 
 
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(400).json({ message: "User already registered with this credentials" });
+        }
         console.log(error);
 
         res.status(500).json({ message: "Internal server error" });
@@ -49,12 +49,13 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
     try {
         const { loginId, password } = req.body;
+        const normalizedLoginId = String(loginId ?? '').trim();
 
         const foundUser = await users.findOne({
             $or: [{
-                phone: loginId,
+                phone: normalizedLoginId,
             }, {
-                email: loginId.toLowerCase()
+                email: normalizedLoginId.toLowerCase()
             }]
         });
 
@@ -66,8 +67,10 @@ export const login = async (req, res) => {
             return res.status(401).json({ message: "Invalid credentials" });
         }
         const token = jwt.sign({ id: foundUser._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+        const safeUser = foundUser.toObject();
+        delete safeUser.password;
 
-        res.status(200).json({ message: "Login successful", token, user: foundUser });
+        res.status(200).json({ message: "Login successful", token, user: safeUser });
     } catch (error) {
         console.log(error);
 
@@ -148,12 +151,18 @@ export const updateProfile = async (req, res) => {
     try {
         const userId = req.user._id;
         const { name, email } = req.body;
-        const user = await users.findById(userId);
+        const user = await users.findById(userId).select('-password');
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
         if (name) user.name = name;
-        if (email) user.email = email;
+        if (email) user.email = email.trim().toLowerCase();
         await user.save();
         res.status(200).json({ message: "Profile updated successfully", user });
     } catch (err) {
+        if (err.code === 11000) {
+            return res.status(400).json({ message: "Email is already in use" });
+        }
         console.log(err);
         res.status(500).json({ message: "Internal Server Error" })
     }
@@ -189,20 +198,25 @@ export const getUsers = async (req, res) => {
 
 export const forgetPassword = async (req, res) => {
     try {
-        const { email } = req.body;
-        
-        const foundUser = await users.findOne({ email });
-        console.log(foundUser);
-        
-        if (!foundUser) {
-            return res.status(404).json({ message: 'User not found' })
+        const genericMessage = 'If an account exists with this email, a reset link has been sent.';
+        const normalizedEmail = req.body.email?.trim().toLowerCase();
+        if (!normalizedEmail) {
+            return res.status(200).json({ message: genericMessage });
         }
-        const token = crypto.randomBytes(32).toString('hex')
-        foundUser.resetPasswordToken = token;
-        foundUser.resetPasswordTokenExpires = Date.now() + 1000 * 60 * 15
+
+        const foundUser = await users.findOne({ email: normalizedEmail });
+
+        if (!foundUser) {
+            return res.status(200).json({ message: genericMessage });
+        }
+        const token = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+        foundUser.resetPasswordToken = hashedToken;
+        foundUser.resetPasswordTokenExpires = Date.now() + 1000 * 60 * 15;
 
         await foundUser.save();
-        const resetLink = `${process.env.CLIENT_URL}/reset-password/${token}`
+        const clientUrl = (process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+        const resetLink = `${clientUrl}/reset-password/${token}`;
 
         await sendEmail({
             to: foundUser.email,
@@ -214,7 +228,7 @@ export const forgetPassword = async (req, res) => {
         })
 
 
-        res.status(200).json({ message: 'Reset Link sent successfully' })
+        res.status(200).json({ message: genericMessage })
     } catch (err) {
         console.log(err);
         
@@ -224,14 +238,13 @@ export const forgetPassword = async (req, res) => {
 
 export const resetPassword = async (req, res) => {
     try {
-        console.log("URL Token",req.params.token);
-        
         const { token } = req.params;
         const { password } = req.body;
-        const foundUser = await users.findOne({ resetPasswordToken: token, resetPasswordTokenExpires: { $gt: Date.now() } })
-
-        console.log("user",foundUser);
-        
+        const hashedToken = crypto.createHash('sha256').update(String(token)).digest('hex');
+        const foundUser = await users.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordTokenExpires: { $gt: Date.now() }
+        });
 
         if (!foundUser) {
             return res.status(404).json({ message: 'Invalid or expired token' })

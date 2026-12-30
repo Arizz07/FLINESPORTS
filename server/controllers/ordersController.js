@@ -213,6 +213,12 @@ export const createOrder = async (req,res)=>{
         if(!order){
             return res.status(404).json({message:"Order not found"});
         }
+        if(order.userId.toString() !== req.user._id.toString()){
+            return res.status(403).json({message:"Access denied"});
+        }
+        if(order.paymentStatus === "paid"){
+            return res.status(400).json({message:"Order is already paid"});
+        }
         const razorpayOrder = await razorpay.orders.create({
             amount:order.totalAmount * 100,
             currency:"INR",
@@ -227,49 +233,93 @@ export const createOrder = async (req,res)=>{
 export const verifyPayment = async (req,res)=>{
     try {
         const {razorpay_order_id,razorpay_payment_id,razorpay_signature,orderId} = req.body;
+        if(!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !orderId){
+            return res.status(400).json({message:"Missing payment verification fields"});
+        }
         const order = await orders.findById(orderId);
         if(!order){
             return res.status(404).json({message:"Order not found"});
         }
+        if(order.userId.toString() !== req.user._id.toString()){
+            return res.status(403).json({message:"Access denied"});
+        }
+        if(order.paymentStatus === "paid"){
+            return res.status(400).json({message:"Payment already verified"});
+        }
         const generatedSignature = crypto.createHmac('sha256',process.env.RAZORPAY_KEY_SECRET)
         .update(razorpay_order_id + "|" + razorpay_payment_id)
         .digest('hex');
-        if(generatedSignature !== razorpay_signature){
+        const expectedBuffer = Buffer.from(generatedSignature, 'utf8');
+        const receivedBuffer = Buffer.from(String(razorpay_signature), 'utf8');
+        const isValidSignature =
+            expectedBuffer.length === receivedBuffer.length &&
+            crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
+        if(!isValidSignature){
             return res.status(400).json({message:"Invalid payment signature"});
         }
-        await cart.findOneAndDelete({userId:order.userId})
-        order.paymentStatus = "paid";
-        order.status = "confirmed";
-        order.razorpayPaymentId = razorpay_payment_id;  
-        const populatedOrder = await orders.findById(orderId).populate('items.pr_id')
 
+        const populatedOrder = await orders.findById(orderId).populate('items.pr_id');
         for(const item of populatedOrder.items){
-            const product = await products.findById(item.pr_id._id)
-            if(product.stock < item.quantity){
-                 return res.status(400).json({
-            message:`${product.pr_name} is out of stock`
-        });
+            if(!item.pr_id || item.pr_id.stock < item.quantity){
+                return res.status(400).json({
+                    message:`${item.pr_id?.pr_name || item.pr_name || 'Product'} is out of stock`
+                });
             }
-            await products.findByIdAndUpdate(item.pr_id._id,{
-                $inc:{
-                    salesCount:item.quantity,
-                    stock:-item.quantity
-                }
-            })
         }
-        await order.save();
 
-         if(req.user.email ){
+        const decrementedItems = [];
+        for(const item of populatedOrder.items){
+            const updatedProduct = await products.findOneAndUpdate(
+                { _id: item.pr_id._id, stock: { $gte: item.quantity } },
+                { $inc: { salesCount: item.quantity, stock: -item.quantity } }
+            );
+            if(!updatedProduct){
+                for(const dec of decrementedItems){
+                    await products.findByIdAndUpdate(dec.id, {
+                        $inc: { salesCount: -dec.quantity, stock: dec.quantity }
+                    });
+                }
+                return res.status(400).json({
+                    message:`${item.pr_id.pr_name} is out of stock`
+                });
+            }
+            decrementedItems.push({ id: item.pr_id._id, quantity: item.quantity });
+        }
+
+        const updatedOrder = await orders.findOneAndUpdate(
+            { _id: orderId, paymentStatus: { $ne: "paid" } },
+            {
+                $set: {
+                    paymentStatus: "paid",
+                    status: "confirmed",
+                    razorpayPaymentId: razorpay_payment_id
+                }
+            },
+            { new: true }
+        );
+        if(!updatedOrder){
+            for(const dec of decrementedItems){
+                await products.findByIdAndUpdate(dec.id, {
+                    $inc: { salesCount: -dec.quantity, stock: dec.quantity }
+                });
+            }
+            return res.status(400).json({message:"Payment already verified"});
+        }
+
+        await cart.findOneAndDelete({userId:updatedOrder.userId});
+
+        const orderUser = await users.findById(updatedOrder.userId).select('name email phone');
+        if(orderUser?.email){
             try {
                 await sendEmail({
-                to:req.user.email,
+                to:orderUser.email,
                 subject:"Order Confirmed - FlineSports",
                 html: orderConfirmedTemplate({
-                    name:req.user.name,
-                    phone:req.user.phone,
-                    items:order.items,
-                    orderId:order._id,
-                    totalAmount:order.totalAmount
+                    name:orderUser.name,
+                    phone:orderUser.phone,
+                    items:updatedOrder.items,
+                    orderId:updatedOrder._id,
+                    totalAmount:updatedOrder.totalAmount
                 })
             })
             } catch (error) {
@@ -277,7 +327,7 @@ export const verifyPayment = async (req,res)=>{
                 
             }
         }
-        res.status(200).json({message:"Payment verified and order updated successfully",order});
+        res.status(200).json({message:"Payment verified and order updated successfully",order:updatedOrder});
 
     } catch (error) {
         console.log(error);

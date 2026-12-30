@@ -1,3 +1,5 @@
+import escapeHtml from '../escapeHtml.js';
+
 const orderPlacedTemplate = ({
   name,
   phone,
@@ -10,11 +12,11 @@ const orderPlacedTemplate = ({
     .map(item => `
       <tr>
         <td style="padding:8px;border-bottom:1px solid #eee;">
-          ${item.pr_name}
+          ${escapeHtml(item.pr_name)}
         </td>
 
         <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">
-          ₹${item.price}
+          ₹${escapeHtml(item.price)}
         </td>
       </tr>
     `)
@@ -38,7 +40,7 @@ const orderPlacedTemplate = ({
       </h2>
 
       <p>
-        Hi <strong>${name}</strong>,
+        Hi <strong>${escapeHtml(name)}</strong>,
       </p>
 
       <p>
@@ -48,7 +50,7 @@ const orderPlacedTemplate = ({
 
       <p>
         <strong>Order ID:</strong>
-        ${orderId}
+        ${escapeHtml(orderId)}
       </p>
 
       <table
@@ -90,14 +92,14 @@ const orderPlacedTemplate = ({
           font-weight:bold;
           color:#f97316;
         ">
-        Phone : ${phone}
+        Phone : ${escapeHtml(phone)}
         </p>
         <p style="
           font-size:18px;
           font-weight:bold;
           color:#f97316;
         ">
-          Total: ₹${totalAmount}
+          Total: ₹${escapeHtml(totalAmount)}
         </p>
 
       </div>

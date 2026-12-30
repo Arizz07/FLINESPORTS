@@ -1,3 +1,5 @@
+import escapeHtml from '../escapeHtml.js';
+
 const orderConfirmedTemplate = ({
   name,
   orderId
@@ -11,7 +13,7 @@ const orderConfirmedTemplate = ({
       </h1>
 
       <p>
-        Hi ${name},
+        Hi ${escapeHtml(name)},
       </p>
 
       <p>
@@ -20,7 +22,7 @@ const orderConfirmedTemplate = ({
 
       <p>
         <strong>Order ID:</strong>
-        ${orderId}
+        ${escapeHtml(orderId)}
       </p>
 
       <p>
